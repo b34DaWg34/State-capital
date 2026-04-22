@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>US States Challenge</title>
+<style>
+:root{--bg:#f4f8ff;--card:#fff;--ink:#1f2d3d;--border:#dbe7f3;--accent:#4f8cff;--good:#dff7e8;--oops:#ffecec;}
+body{margin:0;font-family:Arial;background:var(--bg);}
+.wrap{max-width:1200px;margin:auto;padding:16px}
+.panel{background:var(--card);border:2px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tab{padding:10px 14px;border-radius:12px;border:1px solid var(--border);cursor:pointer;background:#eef5ff;font-weight:bold}
+.tab.active{background:var(--accent);color:#fff}
+button{padding:10px 14px;border-radius:12px;border:none;font-weight:bold;cursor:pointer}
+.primary{background:var(--accent);color:#fff}
+.message{padding:10px;border-radius:10px;margin:10px 0}
+.good{background:var(--good)}
+.oops{background:var(--oops)}
+#map{width:100%;height:500px}
+.state{fill:#fff;stroke:#6e8aa8;cursor:pointer}
+.state.done{fill:#bfead0}
+.bank{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.chip{padding:8px;border:1px solid var(--border);border-radius:8px;text-align:center;cursor:pointer}
+.chip.done{text-decoration:line-through;background:#eafaf1}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="tabs">
+<div class="tab active" onclick="switchTab('map')">State Map</div>
+<div class="tab" onclick="switchTab('capital')">Capitals</div>
+<div class="tab" onclick="switchTab('abbr')">Abbreviations</div>
+</div>
+
+<div id="mapTab" class="panel">
+<h2 id="prompt">Press Start</h2>
+<button class="primary" onclick="startGame()">Start</button>
+<div id="msg" class="message"></div>
+<svg id="map"></svg>
+</div>
+
+<div id="capitalTab" class="panel" style="display:none">
+<h2 id="capPrompt"></h2>
+<div id="capMsg" class="message"></div>
+<div class="bank" id="capBank"></div>
+</div>
+
+<div id="abbrTab" class="panel" style="display:none">
+<h2 id="abbrPrompt"></h2>
+<div id="abbrMsg" class="message"></div>
+<div class="bank" id="abbrBank"></div>
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script>
+const states=["Alabama","Alaska","Arizona","Arkansas","California","Colorado","Connecticut","Delaware","Florida","Georgia","Hawaii","Idaho","Illinois","Indiana","Iowa","Kansas","Kentucky","Louisiana","Maine","Maryland","Massachusetts","Michigan","Minnesota","Mississippi","Missouri","Montana","Nebraska","Nevada","New Hampshire","New Jersey","New Mexico","New York","North Carolina","North Dakota","Ohio","Oklahoma","Oregon","Pennsylvania","Rhode Island","South Carolina","South Dakota","Tennessee","Texas","Utah","Vermont","Virginia","Washington","West Virginia","Wisconsin","Wyoming"];
+
+const caps={Alabama:"Montgomery",Alaska:"Juneau",Arizona:"Phoenix",Arkansas:"Little Rock",California:"Sacramento",Colorado:"Denver",Connecticut:"Hartford",Delaware:"Dover",Florida:"Tallahassee",Georgia:"Atlanta",Hawaii:"Honolulu",Idaho:"Boise",Illinois:"Springfield",Indiana:"Indianapolis",Iowa:"Des Moines",Kansas:"Topeka",Kentucky:"Frankfort",Louisiana:"Baton Rouge",Maine:"Augusta",Maryland:"Annapolis",Massachusetts:"Boston",Michigan:"Lansing",Minnesota:"Saint Paul",Mississippi:"Jackson",Missouri:"Jefferson City",Montana:"Helena",Nebraska:"Lincoln",Nevada:"Carson City","New Hampshire":"Concord","New Jersey":"Trenton","New Mexico":"Santa Fe","New York":"Albany","North Carolina":"Raleigh","North Dakota":"Bismarck",Ohio:"Columbus",Oklahoma:"Oklahoma City",Oregon:"Salem",Pennsylvania:"Harrisburg","Rhode Island":"Providence","South Carolina":"Columbia","South Dakota":"Pierre",Tennessee:"Nashville",Texas:"Austin",Utah:"Salt Lake City",Vermont:"Montpelier",Virginia:"Richmond",Washington:"Olympia","West Virginia":"Charleston",Wisconsin:"Madison",Wyoming:"Cheyenne"};
+
+const abbr={Alabama:"AL",Alaska:"AK",Arizona:"AZ",Arkansas:"AR",California:"CA",Colorado:"CO",Connecticut:"CT",Delaware:"DE",Florida:"FL",Georgia:"GA",Hawaii:"HI",Idaho:"ID",Illinois:"IL",Indiana:"IN",Iowa:"IA",Kansas:"KS",Kentucky:"KY",Louisiana:"LA",Maine:"ME",Maryland:"MD",Massachusetts:"MA",Michigan:"MI",Minnesota:"MN",Mississippi:"MS",Missouri:"MO",Montana:"MT",Nebraska:"NE",Nevada:"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND",Ohio:"OH",Oklahoma:"OK",Oregon:"OR",Pennsylvania:"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD",Tennessee:"TN",Texas:"TX",Utah:"UT",Vermont:"VT",Virginia:"VA",Washington:"WA","West Virginia":"WV",Wisconsin:"WI",Wyoming:"WY"};
+
+let order=[],index=0,done=new Set();
+
+function switchTab(tab){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));event.target.classList.add('active');document.getElementById('mapTab').style.display=tab==='map'?'block':'none';document.getElementById('capitalTab').style.display=tab==='capital'?'block':'none';document.getElementById('abbrTab').style.display=tab==='abbr'?'block':'none';if(tab==='capital')startCapital();if(tab==='abbr')startAbbr();}
+
+function startGame(){order=[...states].sort(()=>Math.random()-0.5);index=0;done.clear();next();}
+function next(){if(index>=order.length){document.getElementById('prompt').textContent='Done!';return;}document.getElementById('prompt').textContent='Find: '+order[index];}
+
+function handleGuess(name,el){if(name===order[index]){el.classList.add('done');done.add(name);document.getElementById('msg').innerHTML='Correct';document.getElementById('msg').className='message good';index++;next();}else{document.getElementById('msg').innerHTML='Try again';document.getElementById('msg').className='message oops';}}
+
+async function loadMap(){const us=await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(r=>r.json());const features=topojson.feature(us,us.objects.states).features;const projection=d3.geoAlbersUsa().fitSize([960,500],{type:'FeatureCollection',features});const path=d3.geoPath(projection);const svg=d3.select('#map');svg.selectAll('path').data(features).enter().append('path').attr('d',path).attr('class','state').on('click',(e,d)=>handleGuess(states[d.id%50],e.target));}
+loadMap();
+
+function startCapital(){let keys=[...states].sort(()=>Math.random()-0.5);let i=0;function ask(){if(i>=keys.length)return;let s=keys[i];document.getElementById('capPrompt').textContent='Capital of '+s;let bank=document.getElementById('capBank');bank.innerHTML='';Object.values(caps).sort(()=>Math.random()-0.5).slice(0,9).concat(caps[s]).forEach(c=>{let div=document.createElement('div');div.className='chip';div.textContent=c;div.onclick=()=>{if(c===caps[s]){div.classList.add('done');document.getElementById('capMsg').innerHTML='Correct';i++;ask();}else{document.getElementById('capMsg').innerHTML='Try again';}};bank.appendChild(div);});}
+ask();}
+
+function startAbbr(){let keys=[...states].sort(()=>Math.random()-0.5);let i=0;function ask(){if(i>=keys.length)return;let s=keys[i];document.getElementById('abbrPrompt').textContent='Abbreviation of '+s;let bank=document.getElementById('abbrBank');bank.innerHTML='';Object.values(abbr).sort(()=>Math.random()-0.5).slice(0,9).concat(abbr[s]).forEach(c=>{let div=document.createElement('div');div.className='chip';div.textContent=c;div.onclick=()=>{if(c===abbr[s]){div.classList.add('done');document.getElementById('abbrMsg').innerHTML='Correct';i++;ask();}else{document.getElementById('abbrMsg').innerHTML='Try again';}};bank.appendChild(div);});}
+ask();}
+</script>
+</body>
+</html>
